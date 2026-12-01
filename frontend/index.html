@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FinTrack – Take Control of Your Money</title>
+  <meta name="description" content="FinTrack is a personal finance management app to track income, expenses, budgets, savings goals and more." />
+  <meta name="keywords" content="personal finance, budget tracker, expense tracker, savings goals, EMI calculator" />
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Remix Icons CDN -->
+  <link href="https://cdn.jsdelivr.net/npm/remixicon@3.5.0/fonts/remixicon.css" rel="stylesheet" />
+
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+  <!-- App CSS -->
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════
+     TOAST CONTAINER
+══════════════════════════════════════════ -->
+<div id="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+<!-- ══════════════════════════════════════════
+     CONFIRM DIALOG OVERLAY
+══════════════════════════════════════════ -->
+<div id="confirm-overlay" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+  <div class="confirm-box">
+    <div class="confirm-icon"><i class="ri-alert-line"></i></div>
+    <h3 id="confirm-title">Confirm Action</h3>
+    <p id="confirm-message">Are you sure?</p>
+    <div class="confirm-actions">
+      <button id="confirm-cancel-btn" class="btn btn-outline">Cancel</button>
+      <button id="confirm-ok-btn" class="btn btn-danger">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     TRANSACTION MODAL
+══════════════════════════════════════════ -->
+<div id="txn-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="txn-modal-title">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h2 id="txn-modal-title">Add Transaction</h2>
+      <button class="modal-close" id="txn-modal-close" aria-label="Close modal"><i class="ri-close-line"></i></button>
+    </div>
+    <form id="txn-form" novalidate>
+      <input type="hidden" id="txn-id" />
+      <div class="form-grid">
+        <div class="form-group">
+          <label for="txn-title">Title <span class="required">*</span></label>
+          <input type="text" id="txn-title" placeholder="e.g. Monthly Salary" maxlength="80" autocomplete="off" />
+          <span class="form-error" id="err-txn-title"></span>
+        </div>
+        <div class="form-group">
+          <label for="txn-amount">Amount (₹) <span class="required">*</span></label>
+          <input type="number" id="txn-amount" placeholder="0.00" min="0.01" step="0.01" />
+          <span class="form-error" id="err-txn-amount"></span>
+        </div>
+        <div class="form-group">
+          <label for="txn-type">Type <span class="required">*</span></label>
+          <select id="txn-type">
+            <option value="">Select Type</option>
+            <option value="income">Income</option>
+            <option value="expense">Expense</option>
+          </select>
+          <span class="form-error" id="err-txn-type"></span>
+        </div>
+        <div class="form-group">
+          <label for="txn-category">Category <span class="required">*</span></label>
+          <select id="txn-category">
+            <option value="">Select Category</option>
+          </select>
+          <span class="form-error" id="err-txn-category"></span>
+        </div>
+        <div class="form-group">
+          <label for="txn-date">Date <span class="required">*</span></label>
+          <input type="date" id="txn-date" />
+          <span class="form-error" id="err-txn-date"></span>
+        </div>
+        <div class="form-group">
+          <label for="txn-method">Payment Method <span class="required">*</span></label>
+          <select id="txn-method">
+            <option value="">Select Method</option>
+            <option value="Cash">Cash</option>
+            <option value="UPI">UPI</option>
+            <option value="Net Banking">Net Banking</option>
+            <option value="Credit Card">Credit Card</option>
+            <option value="Debit Card">Debit Card</option>
+            <option value="Bank Transfer">Bank Transfer</option>
+            <option value="Other">Other</option>
+          </select>
+          <span class="form-error" id="err-txn-method"></span>
+        </div>
+        <div class="form-group full-width">
+          <label for="txn-desc">Description (optional)</label>
+          <textarea id="txn-desc" placeholder="Add a note..." rows="3" maxlength="200"></textarea>
+        </div>
+      </div>
+      <div class="form-actions">
+        <button type="button" id="txn-cancel-btn" class="btn btn-outline">Cancel</button>
+        <button type="submit" id="txn-submit-btn" class="btn btn-primary">Save Transaction</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     BUDGET MODAL
+══════════════════════════════════════════ -->
+<div id="budget-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="budget-modal-title">
+  <div class="modal-box modal-sm">
+    <div class="modal-header">
+      <h2 id="budget-modal-title">Set Budget</h2>
+      <button class="modal-close" id="budget-modal-close" aria-label="Close modal"><i class="ri-close-line"></i></button>
+    </div>
+    <form id="budget-form" novalidate>
+      <input type="hidden" id="budget-id" />
+      <div class="form-group">
+        <label for="budget-category">Category <span class="required">*</span></label>
+        <select id="budget-category">
+          <option value="">Select Category</option>
+          <option value="Food">Food</option>
+          <option value="Shopping">Shopping</option>
+          <option value="Travel">Travel</option>
+          <option value="Education">Education</option>
+          <option value="Bills">Bills</option>
+          <option value="Entertainment">Entertainment</option>
+          <option value="Healthcare">Healthcare</option>
+          <option value="Other Expenses">Other Expenses</option>
+          <option value="Total">Total Monthly Budget</option>
+        </select>
+        <span class="form-error" id="err-budget-category"></span>
+      </div>
+      <div class="form-group">
+        <label for="budget-amount">Budget Amount (₹) <span class="required">*</span></label>
+        <input type="number" id="budget-amount" placeholder="0.00" min="1" step="1" />
+        <span class="form-error" id="err-budget-amount"></span>
+      </div>
+      <div class="form-group">
+        <label for="budget-month">Month <span class="required">*</span></label>
+        <input type="month" id="budget-month" />
+        <span class="form-error" id="err-budget-month"></span>
+      </div>
+      <div class="form-actions">
+        <button type="button" id="budget-cancel-btn" class="btn btn-outline">Cancel</button>
+        <button type="submit" id="budget-submit-btn" class="btn btn-primary">Save Budget</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     SAVINGS GOAL MODAL
+══════════════════════════════════════════ -->
+<div id="goal-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="goal-modal-title">
+  <div class="modal-box modal-sm">
+    <div class="modal-header">
+      <h2 id="goal-modal-title">Add Savings Goal</h2>
+      <button class="modal-close" id="goal-modal-close" aria-label="Close modal"><i class="ri-close-line"></i></button>
+    </div>
+    <form id="goal-form" novalidate>
+      <input type="hidden" id="goal-id" />
+      <div class="form-group">
+        <label for="goal-name">Goal Name <span class="required">*</span></label>
+        <input type="text" id="goal-name" placeholder="e.g. Emergency Fund" maxlength="60" />
+        <span class="form-error" id="err-goal-name"></span>
+      </div>
+      <div class="form-group">
+        <label for="goal-target">Target Amount (₹) <span class="required">*</span></label>
+        <input type="number" id="goal-target" placeholder="0.00" min="1" step="1" />
+        <span class="form-error" id="err-goal-target"></span>
+      </div>
+      <div class="form-group">
+        <label for="goal-saved">Amount Already Saved (₹)</label>
+        <input type="number" id="goal-saved" placeholder="0.00" min="0" step="1" value="0" />
+      </div>
+      <div class="form-group">
+        <label for="goal-date">Target Date <span class="required">*</span></label>
+        <input type="date" id="goal-date" />
+        <span class="form-error" id="err-goal-date"></span>
+      </div>
+      <div class="form-actions">
+        <button type="button" id="goal-cancel-btn" class="btn btn-outline">Cancel</button>
+        <button type="submit" id="goal-submit-btn" class="btn btn-primary">Save Goal</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     ADD MONEY TO GOAL MODAL
+══════════════════════════════════════════ -->
+<div id="add-money-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="add-money-title">
+  <div class="modal-box modal-sm">
+    <div class="modal-header">
+      <h2 id="add-money-title">Add Money to Goal</h2>
+      <button class="modal-close" id="add-money-close" aria-label="Close modal"><i class="ri-close-line"></i></button>
+    </div>
+    <form id="add-money-form" novalidate>
+      <input type="hidden" id="add-money-goal-id" />
+      <p id="add-money-goal-name" class="modal-subtitle"></p>
+      <div class="form-group">
+        <label for="add-money-amount">Amount to Add (₹) <span class="required">*</span></label>
+        <input type="number" id="add-money-amount" placeholder="0.00" min="1" step="1" />
+        <span class="form-error" id="err-add-money"></span>
+      </div>
+      <div class="form-actions">
+        <button type="button" id="add-money-cancel-btn" class="btn btn-outline">Cancel</button>
+        <button type="submit" id="add-money-submit-btn" class="btn btn-primary">Add Money</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     APP SHELL
+══════════════════════════════════════════ -->
+<div id="app">
+
+  <!-- MOBILE HEADER -->
+  <header class="mobile-header" role="banner">
+    <button id="sidebar-toggle" class="sidebar-toggle-btn" aria-label="Toggle navigation menu">
+      <i class="ri-menu-line"></i>
+    </button>
+    <div class="mobile-logo">
+      <div class="logo-icon"><i class="ri-line-chart-fill"></i></div>
+      <span class="logo-text">FinTrack</span>
+    </div>
+    <button id="mobile-theme-toggle" class="icon-btn" aria-label="Toggle dark mode">
+      <i class="ri-moon-line" id="mobile-theme-icon"></i>
+    </button>
+  </header>
+
+  <!-- SIDEBAR OVERLAY (mobile) -->
+  <div id="sidebar-overlay" class="sidebar-overlay hidden"></div>
+
+  <!-- ════════════════ SIDEBAR ════════════════ -->
+  <aside id="sidebar" class="sidebar" role="navigation" aria-label="Main navigation">
+    <div class="sidebar-brand">
+      <div class="logo-icon"><i class="ri-line-chart-fill"></i></div>
+      <div class="brand-text">
+        <span class="logo-text">FinTrack</span>
+        <span class="logo-tagline">Take Control of Your Money</span>
+      </div>
+    </div>
+
+    <nav class="sidebar-nav">
+      <ul>
+        <li><a href="#" class="nav-link active" data-section="dashboard" aria-label="Dashboard">
+          <i class="ri-dashboard-3-line"></i><span>Dashboard</span>
+        </a></li>
+        <li><a href="#" class="nav-link" data-section="transactions" aria-label="Transactions">
+          <i class="ri-swap-box-line"></i><span>Transactions</span>
+        </a></li>
+        <li><a href="#" class="nav-link" data-section="budget" aria-label="Budget">
+          <i class="ri-wallet-3-line"></i><span>Budget</span>
+        </a></li>
+        <li><a href="#" class="nav-link" data-section="goals" aria-label="Savings Goals">
+          <i class="ri-flag-2-line"></i><span>Savings Goals</span>
+        </a></li>
+        <li><a href="#" class="nav-link" data-section="emi" aria-label="EMI Calculator">
+          <i class="ri-bank-line"></i><span>EMI Calculator</span>
+        </a></li>
+        <li><a href="#" class="nav-link" data-section="compound" aria-label="Compound Interest">
+          <i class="ri-funds-line"></i><span>Compound Interest</span>
+        </a></li>
+        <li><a href="#" class="nav-link" data-section="reports" aria-label="Reports">
+          <i class="ri-bar-chart-box-line"></i><span>Reports</span>
+        </a></li>
+      </ul>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="sidebar-date" id="sidebar-date"></div>
+      <button id="theme-toggle-btn" class="theme-toggle-btn" aria-label="Toggle dark mode">
+        <i class="ri-moon-line" id="theme-icon"></i>
+        <span id="theme-label">Dark Mode</span>
+      </button>
+      <button id="reset-data-btn" class="btn btn-sm btn-ghost" aria-label="Reset demo data">
+        <i class="ri-refresh-line"></i> Reset Demo Data
+      </button>
+    </div>
+  </aside>
+
+  <!-- ════════════════ MAIN CONTENT ════════════════ -->
+  <main id="main-content" class="main-content" role="main">
+
+    <!-- ── DASHBOARD SECTION ── -->
+    <section id="section-dashboard" class="page-section active" aria-labelledby="dashboard-heading">
+      <div class="section-header">
+        <div>
+          <h1 id="dashboard-heading">Dashboard</h1>
+          <p class="section-subtitle">Your financial overview at a glance</p>
+        </div>
+        <button class="btn btn-primary" id="quick-add-txn-btn" aria-label="Add a new transaction">
+          <i class="ri-add-line"></i> Add Transaction
+        </button>
+      </div>
+
+      <!-- Summary Cards -->
+      <div class="cards-grid" id="summary-cards">
+        <div class="summary-card card-balance">
+          <div class="card-info">
+            <span class="card-label">Total Balance</span>
+            <span class="card-value" id="total-balance">₹0</span>
+          </div>
+          <div class="card-icon"><i class="ri-scales-3-line"></i></div>
+        </div>
+        <div class="summary-card card-income">
+          <div class="card-info">
+            <span class="card-label">Total Income</span>
+            <span class="card-value" id="total-income">₹0</span>
+          </div>
+          <div class="card-icon"><i class="ri-arrow-up-circle-line"></i></div>
+        </div>
+        <div class="summary-card card-expense">
+          <div class="card-info">
+            <span class="card-label">Total Expenses</span>
+            <span class="card-value" id="total-expense">₹0</span>
+          </div>
+          <div class="card-icon"><i class="ri-arrow-down-circle-line"></i></div>
+        </div>
+        <div class="summary-card card-savings">
+          <div class="card-info">
+            <span class="card-label">Savings Rate</span>
+            <span class="card-value" id="savings-rate">0%</span>
+          </div>
+          <div class="card-icon"><i class="ri-pie-chart-2-line"></i></div>
+        </div>
+      </div>
+
+      <!-- Charts Row -->
+      <div class="charts-grid">
+        <div class="chart-card">
+          <div class="chart-card-header">
+            <h2>Monthly Income vs Expenses</h2>
+            <span class="chart-subtitle">Last 6 months</span>
+          </div>
+          <div class="chart-wrapper"><canvas id="monthly-chart" aria-label="Monthly income vs expenses bar chart"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-card-header">
+            <h2>Expense Breakdown</h2>
+            <span class="chart-subtitle">By category</span>
+          </div>
+          <div class="chart-wrapper chart-doughnut-wrapper">
+            <canvas id="category-chart" aria-label="Expense category doughnut chart"></canvas>
+            <div id="doughnut-empty" class="chart-empty hidden">
+              <i class="ri-pie-chart-2-line"></i>
+              <p>No expense data</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Row: Recent Txns + Monthly Summary -->
+      <div class="bottom-grid">
+        <div class="card">
+          <div class="card-header">
+            <h2>Recent Transactions</h2>
+            <a href="#" class="link-btn" data-section="transactions">View All</a>
+          </div>
+          <div id="recent-txns-list" class="recent-txns-list">
+            <!-- populated by JS -->
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <h2>Monthly Summary</h2>
+            <span id="summary-month-label" class="chip"></span>
+          </div>
+          <div id="monthly-summary-content" class="monthly-summary-content">
+            <!-- populated by JS -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── TRANSACTIONS SECTION ── -->
+    <section id="section-transactions" class="page-section" aria-labelledby="txns-heading">
+      <div class="section-header">
+        <div>
+          <h1 id="txns-heading">Transactions</h1>
+          <p class="section-subtitle">Manage your income and expenses</p>
+        </div>
+        <div class="header-actions">
+          <button class="btn btn-outline" id="export-csv-btn" aria-label="Export transactions as CSV">
+            <i class="ri-download-line"></i> Export CSV
+          </button>
+          <button class="btn btn-primary" id="add-txn-btn" aria-label="Add a new transaction">
+            <i class="ri-add-line"></i> Add Transaction
+          </button>
+        </div>
+      </div>
+
+      <!-- Filters -->
+      <div class="filters-bar card">
+        <div class="filter-group">
+          <label for="search-txn" class="sr-only">Search transactions</label>
+          <div class="search-input-wrap">
+            <i class="ri-search-line"></i>
+            <input type="search" id="search-txn" placeholder="Search transactions..." aria-label="Search transactions" />
+          </div>
+        </div>
+        <div class="filter-group">
+          <label for="filter-type" class="sr-only">Filter by type</label>
+          <select id="filter-type" aria-label="Filter by type">
+            <option value="">All Types</option>
+            <option value="income">Income</option>
+            <option value="expense">Expense</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label for="filter-category" class="sr-only">Filter by category</label>
+          <select id="filter-category" aria-label="Filter by category">
+            <option value="">All Categories</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label for="sort-txn" class="sr-only">Sort transactions</label>
+          <select id="sort-txn" aria-label="Sort transactions">
+            <option value="date-desc">Newest First</option>
+            <option value="date-asc">Oldest First</option>
+            <option value="amount-desc">Amount: High to Low</option>
+            <option value="amount-asc">Amount: Low to High</option>
+          </select>
+        </div>
+        <button class="btn btn-outline btn-sm" id="clear-filters-btn">
+          <i class="ri-filter-off-line"></i> Clear
+        </button>
+      </div>
+
+      <!-- Transactions Table -->
+      <div class="card table-card">
+        <div class="table-info-bar">
+          <span id="txn-count-label">Showing 0 transactions</span>
+        </div>
+        <div class="table-responsive">
+          <table id="txn-table" aria-label="Transactions table">
+            <thead>
+              <tr>
+                <th>Title</th>
+                <th>Type</th>
+                <th>Category</th>
+                <th>Amount</th>
+                <th>Date</th>
+                <th>Method</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="txn-tbody">
+              <!-- populated by JS -->
+            </tbody>
+          </table>
+        </div>
+        <div id="txn-empty-state" class="empty-state hidden">
+          <i class="ri-inbox-line"></i>
+          <h3>No transactions found</h3>
+          <p>Try adjusting your filters or add a new transaction.</p>
+          <button class="btn btn-primary" id="add-first-txn-btn">Add Transaction</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── BUDGET SECTION ── -->
+    <section id="section-budget" class="page-section" aria-labelledby="budget-heading">
+      <div class="section-header">
+        <div>
+          <h1 id="budget-heading">Monthly Budget</h1>
+          <p class="section-subtitle">Set and track your spending limits</p>
+        </div>
+        <button class="btn btn-primary" id="add-budget-btn" aria-label="Set a new budget">
+          <i class="ri-add-line"></i> Set Budget
+        </button>
+      </div>
+
+      <div class="budget-month-selector card">
+        <label for="budget-filter-month"><i class="ri-calendar-line"></i> View Month:</label>
+        <input type="month" id="budget-filter-month" aria-label="Select month to view budgets" />
+      </div>
+
+      <div id="budget-list" class="budget-list">
+        <!-- populated by JS -->
+      </div>
+
+      <div id="budget-empty-state" class="empty-state hidden">
+        <i class="ri-wallet-3-line"></i>
+        <h3>No budgets set for this month</h3>
+        <p>Set a budget to track your spending.</p>
+        <button class="btn btn-primary" id="add-first-budget-btn">Set Budget</button>
+      </div>
+    </section>
+
+    <!-- ── SAVINGS GOALS SECTION ── -->
+    <section id="section-goals" class="page-section" aria-labelledby="goals-heading">
+      <div class="section-header">
+        <div>
+          <h1 id="goals-heading">Savings Goals</h1>
+          <p class="section-subtitle">Work towards your financial milestones</p>
+        </div>
+        <button class="btn btn-primary" id="add-goal-btn" aria-label="Add a new savings goal">
+          <i class="ri-add-line"></i> Add Goal
+        </button>
+      </div>
+
+      <div id="goals-list" class="goals-grid">
+        <!-- populated by JS -->
+      </div>
+
+      <div id="goals-empty-state" class="empty-state hidden">
+        <i class="ri-flag-2-line"></i>
+        <h3>No savings goals yet</h3>
+        <p>Create a goal to start saving.</p>
+        <button class="btn btn-primary" id="add-first-goal-btn">Add Goal</button>
+      </div>
+    </section>
+
+    <!-- ── EMI CALCULATOR SECTION ── -->
+    <section id="section-emi" class="page-section" aria-labelledby="emi-heading">
+      <div class="section-header">
+        <div>
+          <h1 id="emi-heading">EMI Calculator</h1>
+          <p class="section-subtitle">Calculate your loan EMI quickly and accurately</p>
+        </div>
+      </div>
+
+      <div class="calculator-layout">
+        <div class="card calc-form-card">
+          <h2>Loan Details</h2>
+          <form id="emi-form" novalidate>
+            <div class="form-group">
+              <label for="emi-principal">Loan Amount (₹) <span class="required">*</span></label>
+              <input type="number" id="emi-principal" placeholder="e.g. 500000" min="1" step="1" />
+              <span class="form-error" id="err-emi-principal"></span>
+            </div>
+            <div class="form-group">
+              <label for="emi-rate">Annual Interest Rate (%) <span class="required">*</span></label>
+              <input type="number" id="emi-rate" placeholder="e.g. 8.5" min="0" step="0.01" />
+              <span class="form-error" id="err-emi-rate"></span>
+            </div>
+            <div class="form-group">
+              <label for="emi-tenure">Loan Tenure (Years) <span class="required">*</span></label>
+              <input type="number" id="emi-tenure" placeholder="e.g. 5" min="1" max="30" step="1" />
+              <span class="form-error" id="err-emi-tenure"></span>
+            </div>
+            <div class="form-actions">
+              <button type="button" id="emi-reset-btn" class="btn btn-outline">Reset</button>
+              <button type="submit" id="emi-calc-btn" class="btn btn-primary">Calculate EMI</button>
+            </div>
+          </form>
+        </div>
+
+        <div id="emi-results" class="calc-results hidden">
+          <div class="result-card result-emi">
+            <div class="result-icon"><i class="ri-calendar-check-line"></i></div>
+            <span class="result-label">Monthly EMI</span>
+            <span class="result-value" id="emi-monthly"></span>
+          </div>
+          <div class="result-card result-interest">
+            <div class="result-icon"><i class="ri-percent-line"></i></div>
+            <span class="result-label">Total Interest Payable</span>
+            <span class="result-value" id="emi-interest"></span>
+          </div>
+          <div class="result-card result-total">
+            <div class="result-icon"><i class="ri-money-rupee-circle-line"></i></div>
+            <span class="result-label">Total Payment</span>
+            <span class="result-value" id="emi-total"></span>
+          </div>
+          <div class="chart-card emi-chart-card">
+            <div class="chart-card-header"><h2>Payment Breakdown</h2></div>
+            <div class="chart-wrapper chart-doughnut-wrapper">
+              <canvas id="emi-chart" aria-label="EMI breakdown pie chart"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── COMPOUND INTEREST CALCULATOR SECTION ── -->
+    <section id="section-compound" class="page-section" aria-labelledby="compound-heading">
+      <div class="section-header">
+        <div>
+          <h1 id="compound-heading">Compound Interest Calculator</h1>
+          <p class="section-subtitle">See how your investments can grow over time</p>
+        </div>
+      </div>
+
+      <div class="calculator-layout">
+        <div class="card calc-form-card">
+          <h2>Investment Details</h2>
+          <form id="compound-form" novalidate>
+            <div class="form-group">
+              <label for="ci-principal">Initial Investment (₹) <span class="required">*</span></label>
+              <input type="number" id="ci-principal" placeholder="e.g. 100000" min="1" step="1" />
+              <span class="form-error" id="err-ci-principal"></span>
+            </div>
+            <div class="form-group">
+              <label for="ci-rate">Annual Interest Rate (%) <span class="required">*</span></label>
+              <input type="number" id="ci-rate" placeholder="e.g. 12" min="0.01" step="0.01" />
+              <span class="form-error" id="err-ci-rate"></span>
+            </div>
+            <div class="form-group">
+              <label for="ci-years">Duration (Years) <span class="required">*</span></label>
+              <input type="number" id="ci-years" placeholder="e.g. 10" min="1" max="50" step="1" />
+              <span class="form-error" id="err-ci-years"></span>
+            </div>
+            <div class="form-group">
+              <label for="ci-frequency">Compounding Frequency <span class="required">*</span></label>
+              <select id="ci-frequency">
+                <option value="1">Annually</option>
+                <option value="2">Half-Yearly</option>
+                <option value="4">Quarterly</option>
+                <option value="12" selected>Monthly</option>
+              </select>
+            </div>
+            <div class="form-actions">
+              <button type="button" id="ci-reset-btn" class="btn btn-outline">Reset</button>
+              <button type="submit" id="ci-calc-btn" class="btn btn-primary">Calculate</button>
+            </div>
+          </form>
+        </div>
+
+        <div id="ci-results" class="calc-results hidden">
+          <div class="result-card result-principal">
+            <div class="result-icon"><i class="ri-hand-coin-line"></i></div>
+            <span class="result-label">Initial Investment</span>
+            <span class="result-value" id="ci-initial"></span>
+          </div>
+          <div class="result-card result-interest">
+            <div class="result-icon"><i class="ri-line-chart-line"></i></div>
+            <span class="result-label">Estimated Interest Earned</span>
+            <span class="result-value" id="ci-interest"></span>
+          </div>
+          <div class="result-card result-total">
+            <div class="result-icon"><i class="ri-trophy-line"></i></div>
+            <span class="result-label">Final Investment Value</span>
+            <span class="result-value" id="ci-final"></span>
+          </div>
+          <div class="chart-card emi-chart-card">
+            <div class="chart-card-header"><h2>Growth Breakdown</h2></div>
+            <div class="chart-wrapper chart-doughnut-wrapper">
+              <canvas id="ci-chart" aria-label="Compound interest growth chart"></canvas>
+            </div>
+          </div>
+          <div class="disclaimer-box">
+            <i class="ri-information-line"></i>
+            <p>This is an illustrative calculator. Results are estimates and do not represent guaranteed investment returns. Actual returns may vary based on market conditions and product terms.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── REPORTS SECTION ── -->
+    <section id="section-reports" class="page-section" aria-labelledby="reports-heading">
+      <div class="section-header">
+        <div>
+          <h1 id="reports-heading">Reports & Analytics</h1>
+          <p class="section-subtitle">Deep dive into your financial data</p>
+        </div>
+        <div class="header-actions">
+          <input type="month" id="report-month-selector" aria-label="Select month for report" />
+        </div>
+      </div>
+
+      <!-- Summary Cards -->
+      <div class="cards-grid" id="report-summary-cards">
+        <div class="summary-card card-income">
+          <div class="card-info">
+            <span class="card-label">Month Income</span>
+            <span class="card-value" id="report-income">₹0</span>
+          </div>
+          <div class="card-icon"><i class="ri-arrow-up-circle-line"></i></div>
+        </div>
+        <div class="summary-card card-expense">
+          <div class="card-info">
+            <span class="card-label">Month Expenses</span>
+            <span class="card-value" id="report-expense">₹0</span>
+          </div>
+          <div class="card-icon"><i class="ri-arrow-down-circle-line"></i></div>
+        </div>
+        <div class="summary-card card-balance">
+          <div class="card-info">
+            <span class="card-label">Net Savings</span>
+            <span class="card-value" id="report-savings">₹0</span>
+          </div>
+          <div class="card-icon"><i class="ri-safe-2-line"></i></div>
+        </div>
+        <div class="summary-card card-savings">
+          <div class="card-info">
+            <span class="card-label">Savings Rate</span>
+            <span class="card-value" id="report-rate">0%</span>
+          </div>
+          <div class="card-icon"><i class="ri-pie-chart-2-line"></i></div>
+        </div>
+      </div>
+
+      <!-- Reports Charts -->
+      <div class="charts-grid">
+        <div class="chart-card">
+          <div class="chart-card-header">
+            <h2>6-Month Comparison</h2>
+            <span class="chart-subtitle">Income vs Expenses trend</span>
+          </div>
+          <div class="chart-wrapper"><canvas id="report-trend-chart" aria-label="6-month income vs expenses chart"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-card-header">
+            <h2>Expense Categories</h2>
+            <span class="chart-subtitle">For selected month</span>
+          </div>
+          <div class="chart-wrapper chart-doughnut-wrapper">
+            <canvas id="report-cat-chart" aria-label="Report expense category chart"></canvas>
+            <div id="report-doughnut-empty" class="chart-empty hidden">
+              <i class="ri-pie-chart-2-line"></i><p>No expense data</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Category Breakdown Table -->
+      <div class="card">
+        <div class="card-header">
+          <h2>Category-wise Expense Breakdown</h2>
+        </div>
+        <div class="table-responsive">
+          <table id="cat-breakdown-table" aria-label="Category breakdown table">
+            <thead>
+              <tr>
+                <th>Category</th>
+                <th>Transactions</th>
+                <th>Amount Spent</th>
+                <th>% of Expenses</th>
+              </tr>
+            </thead>
+            <tbody id="cat-breakdown-tbody"></tbody>
+          </table>
+        </div>
+        <div id="cat-breakdown-empty" class="empty-state hidden">
+          <i class="ri-inbox-line"></i><h3>No expenses for this month</h3>
+        </div>
+      </div>
+    </section>
+
+  </main><!-- end #main-content -->
+</div><!-- end #app -->
+
+<!-- ════════════ FOOTER ════════════ -->
+<footer class="app-footer" role="contentinfo">
+  <div class="footer-inner">
+    <div class="footer-brand">
+      <div class="logo-icon logo-sm"><i class="ri-line-chart-fill"></i></div>
+      <span><strong>FinTrack</strong> – Take Control of Your Money</span>
+    </div>
+    <div class="footer-info">
+      <span>Assessment Project: Frontend Deployment on Vercel</span>
+      <span class="footer-divider">|</span>
+      <span>BBA Banking &amp; Finance</span>
+      <span class="footer-divider">|</span>
+      <span>Your finance data is served by the FinTrack API.</span>
+    </div>
+    <div class="footer-copy">© <span id="footer-year"></span> FinTrack. Built with HTML, CSS &amp; JavaScript.</div>
+  </div>
+</footer>
+
+<!-- App JS -->
+<script src="config.js"></script>
+<script src="api.js"></script>
+<script src="script.js"></script>
+</body>
+</html>
